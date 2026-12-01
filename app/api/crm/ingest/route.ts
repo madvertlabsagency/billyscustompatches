@@ -63,13 +63,29 @@ const payload = z.object({
   pdf: z.object({ name: z.string().max(200), url: fileUrl }).nullable(),
 });
 
-function authorized(req: Request): boolean {
-  const secret = env.crmIngestSecret();
+// The shared CRM_INGEST_SECRET works for every account. A funnel can instead use its own secret,
+// CRM_INGEST_SECRET_<ACCOUNT_SLUG> (for example CRM_INGEST_SECRET_AMERICAN_CUSTOM_PATCH), which only
+// lets it add leads to that one account. New funnels get their own secret, so the shared one never
+// has to be copied or read again.
+function accountSecretName(slug: string): string {
+  return 'CRM_INGEST_SECRET_' + slug.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '');
+}
+
+function secretsFor(slug: string): string[] {
+  const own = slug ? (process.env[accountSecretName(slug)] || '').trim() : '';
+  return [env.crmIngestSecret(), own].filter(Boolean);
+}
+
+function same(a: string, b: string): boolean {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+}
+
+function authorized(req: Request, slug: string): boolean {
   const sent = req.headers.get('x-crm-ingest-secret') || '';
-  if (!secret || !sent) return false;
-  const a = Buffer.from(secret);
-  const b = Buffer.from(sent);
-  return a.length === b.length && timingSafeEqual(a, b);
+  if (!sent) return false;
+  return secretsFor(slug).some((s) => same(s, sent));
 }
 
 async function copy(url: string, path: string, contentType: string): Promise<number> {
@@ -83,10 +99,12 @@ async function copy(url: string, path: string, contentType: string): Promise<num
 }
 
 export async function POST(req: Request) {
-  if (!env.crmIngestSecret()) return NextResponse.json({ error: 'CRM_INGEST_SECRET is not set on the CRM' }, { status: 503 });
-  if (!authorized(req)) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  const body: unknown = await req.json().catch(() => null);
+  const slug = typeof (body as { accountSlug?: unknown } | null)?.accountSlug === 'string' ? (body as { accountSlug: string }).accountSlug : '';
+  if (!secretsFor(slug).length) return NextResponse.json({ error: 'CRM_INGEST_SECRET is not set on the CRM' }, { status: 503 });
+  if (!authorized(req, slug)) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
 
-  const parsed = payload.safeParse(await req.json().catch(() => null));
+  const parsed = payload.safeParse(body);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     return NextResponse.json({ error: `${issue?.path.join('.')}: ${issue?.message}` }, { status: 400 });
