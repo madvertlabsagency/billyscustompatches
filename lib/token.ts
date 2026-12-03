@@ -22,3 +22,12 @@ export function verifyToken(token: string): string | null {
 export function fileLink(path: string): string {
   return `${env.siteUrl()}/a/${signPath(path)}`;
 }
+
+// Same link on the CRM domain, for pages inside the CRM, so staff never see a client's funnel domain.
+export function crmFileLink(path: string): string {
+  let origin = env.siteUrl();
+  try {
+    origin = new URL(env.crmUrl()).origin;
+  } catch {}
+  return `${origin}/a/${signPath(path)}`;
+}

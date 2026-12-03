@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { requireCtx } from '@/lib/crm-auth';
 import { db } from '@/lib/supabase';
-import { fileLink } from '@/lib/token';
+import { crmFileLink } from '@/lib/token';
 import { ownerWhatsAppLink } from '@/lib/service';
 import { summaryRows } from '@/lib/sync';
 import { BUSINESS } from '@/lib/options';
@@ -199,9 +199,9 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
                 </dl>
                 <div className={css.files}>
                   {l.files.map((f) => (
-                    <a key={f.path} className={css.btnGhost} href={fileLink(f.path)} target="_blank" rel="noopener">Artwork: {f.name}</a>
+                    <a key={f.path} className={css.btnGhost} href={crmFileLink(f.path)} target="_blank" rel="noopener">Artwork: {f.name}</a>
                   ))}
-                  {l.pdf_path && <a className={css.btnGhost} href={fileLink(l.pdf_path)} target="_blank" rel="noopener">Quote PDF</a>}
+                  {l.pdf_path && <a className={css.btnGhost} href={crmFileLink(l.pdf_path)} target="_blank" rel="noopener">Quote PDF</a>}
                 </div>
               </>
             )}
