@@ -107,9 +107,10 @@ export function summaryRows(row: QuoteRow): { k: string; v: string }[] {
 }
 
 // wa.me link that opens a chat with the customer, message prefilled (used in GHL notifications and /admin).
-export function ownerWhatsAppLink(row: Pick<QuoteRow, 'first_name' | 'verify_code' | 'phone_e164'> & { whatsapp_from?: string | null }): string {
+// businessName: the CRM account the lead belongs to (Markhor Patches, American Custom Patch...); defaults to Billys.
+export function ownerWhatsAppLink(row: Pick<QuoteRow, 'first_name' | 'verify_code' | 'phone_e164'> & { whatsapp_from?: string | null }, businessName: string = BUSINESS.name): string {
   const to = (row.whatsapp_from || row.phone_e164).replace(/\D/g, '');
-  const text = `Hi ${row.first_name}, this is ${BUSINESS.name} about your patch quote ${row.verify_code}.`;
+  const text = `Hi ${row.first_name}, this is ${businessName} about your patch quote ${row.verify_code}.`;
   return `https://wa.me/${to}?text=${encodeURIComponent(text)}`;
 }
 

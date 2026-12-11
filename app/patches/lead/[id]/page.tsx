@@ -84,7 +84,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
             </div>
             <div className={css.quick}>
               <a href={`tel:${l.phone_e164}`}><i style={{ background: '#0b172a' }} aria-hidden="true">☎</i>Call</a>
-              <a href={ownerWhatsAppLink(l)} target="_blank" rel="noopener"><i style={{ background: '#25d366' }} aria-hidden="true">✆</i>WhatsApp</a>
+              <a href={ownerWhatsAppLink(l, ctx.account.name)} target="_blank" rel="noopener"><i style={{ background: '#25d366' }} aria-hidden="true">✆</i>WhatsApp</a>
               <a href={`mailto:${l.email}?subject=${encodeURIComponent(`Your ${ctx.account.name} quote ${l.verify_code}`)}`}><i style={{ background: '#0084ff' }} aria-hidden="true">✉</i>Email</a>
             </div>
 
