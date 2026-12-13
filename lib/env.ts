@@ -29,6 +29,13 @@ export const env = {
   adminPassword: () => opt('ADMIN_PASSWORD'),
   // Where the CRM app lives, for links in owner emails. Defaults to /patches on this site.
   crmUrl: () => opt('CRM_URL').replace(/\/$/, '') || `${env.siteUrl()}/patches`,
+  // Markhor Patches Instant Quote Engine (markhorpatches.com → Admin → Integrations → Madvert Patches CRM).
+  // Leads of QUOTE_ENGINE_ACCOUNT are sent there; off until QUOTE_ENGINE_KEY is set.
+  quoteEngineUrl: () => opt('QUOTE_ENGINE_URL', 'https://www.markhorpatches.com/api/leads/crm'),
+  quoteEngineKey: () => opt('QUOTE_ENGINE_KEY'),
+  quoteEngineAccount: () => opt('QUOTE_ENGINE_ACCOUNT', 'markhor-patches'),
+  // Public CRM address used for "Open in the CRM" links on the quote engine side.
+  quoteEngineCrmUrl: () => (opt('CRM_URL') || 'https://crm.madvertlabs.com/patches').replace(/\/$/, ''),
   // Customer email: through GHL (shows in the GHL conversation) or Resend. Defaults to GHL when the CRM is GHL.
   customerEmailVia: () => (choice('CUSTOMER_EMAIL_PROVIDER') || (choice('CRM_PROVIDER') === 'ghl' ? 'ghl' : 'resend')) as 'ghl' | 'resend',
   waNudgeTemplate: () => opt('WHATSAPP_NUDGE_TEMPLATE'),

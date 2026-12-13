@@ -11,6 +11,8 @@ import { env } from '@/lib/env';
 import { addNote, parseNotes, removeNote, MAX_NOTE_LENGTH } from '@/lib/notes';
 import { logActivity, MEMBER_COLORS, stageOf, STAGE_KEYS } from '@/lib/crm';
 import { BUSINESS } from '@/lib/options';
+import { sendToQuoteEngine, syncLeadsToQuoteEngine } from '@/lib/quote-engine';
+import { after } from 'next/server';
 
 // ---------- sign in ----------
 
@@ -287,6 +289,31 @@ export async function deleteLead(form: FormData): Promise<void> {
   if (form.get('back') === 'pipeline') redirect('/patches');
 }
 
+// ---------- instant quote (Markhor Patches) ----------
+
+// Sends the lead to the Markhor Patches Instant Quote Engine and opens its quote draft there.
+// Safe to press again: the engine dedupes by lead id and returns the same opportunity.
+export async function openInstantQuote(form: FormData): Promise<void> {
+  const ctx = await requireCtx();
+  const parsed = id.safeParse(form.get('id'));
+  if (!parsed.success) return;
+  const { data } = await db().from('quote_requests').select('*').eq('account_id', ctx.account.id).eq('id', parsed.data).maybeSingle();
+  if (!data) return;
+  const result = await sendToQuoteEngine(data);
+  if (!result.ok) redirect(`/patches/lead/${parsed.data}?qe=${encodeURIComponent(result.error.slice(0, 200))}`);
+  await logActivity(parsed.data, 'note', 'Opened in the Instant Quote Engine', ctx.actor);
+  redirect(result.url);
+}
+
+// Sends every lead of the account the quote engine does not have yet (any age), in batches.
+export async function sendAllToQuoteEngine(): Promise<void> {
+  const ctx = await requireCtx();
+  if (!canManage(ctx)) redirect('/patches?qe=Only+owners+and+managers+can+do+this.');
+  if (ctx.account.slug !== env.quoteEngineAccount()) redirect('/patches?qe=The+quote+engine+is+only+connected+for+the+Markhor+Patches+account.');
+  const r = await syncLeadsToQuoteEngine(40, { days: null, budgetMs: 50_000 });
+  redirect(`/patches?qe=${encodeURIComponent(`Sent ${r.sent} lead${r.sent === 1 ? '' : 's'} to the quote engine.${r.failed ? ` ${r.failed} failed (open the lead and press Create instant quote to see why).` : ''}${r.remaining ? ` ${r.remaining} left: press the button again.` : ''}`)}`);
+}
+
 // ---------- deal value and lost reason ----------
 
 export async function setLeadValue(form: FormData): Promise<void> {
@@ -388,6 +415,12 @@ export async function createContact(form: FormData): Promise<void> {
   }
   if (!newId) redirect('/patches/contacts/new?error=save');
   await logActivity(newId, 'created', 'Contact added by hand on the portal', ctx.actor);
+  if (ctx.account.slug === env.quoteEngineAccount()) {
+    after(async () => {
+      const { data } = await db().from('quote_requests').select('*').eq('id', newId).maybeSingle();
+      if (data) await sendToQuoteEngine(data);
+    });
+  }
   refresh();
   redirect(`/patches/lead/${newId}`);
 }

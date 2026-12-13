@@ -10,13 +10,15 @@ import { withBase } from '@/lib/base';
 import { parseNotes, MAX_NOTE_LENGTH } from '@/lib/notes';
 import { ago, fmtTime, initials, leadValue, loadActivity, loadTasks, loadTeam, STAGES, stageIndex, stageOf, type Lead } from '@/lib/crm';
 import { sourceLabel, usd } from '@/lib/crm-metrics';
-import { addLeadNote, addTask, assignLead, deleteLead, deleteLeadNote, setLeadValue, setLostReason, toggleFollower } from '../../actions';
+import { addLeadNote, addTask, assignLead, deleteLead, deleteLeadNote, openInstantQuote, setLeadValue, setLostReason, toggleFollower } from '../../actions';
 import TaskRow from '../../TaskRow';
 import MoveButton from '../../MoveButton';
 import Avatar from '../../Avatar';
 import ConfirmButton from '../../ConfirmButton';
 import Shell from '../../Shell';
 import css from '../../crm.module.css';
+import { quoteEngineConfigured } from '@/lib/quote-engine';
+import { env } from '@/lib/env';
 
 export const metadata: Metadata = { title: 'Lead | Madvert Labs Patches CRM', robots: { index: false } };
 export const dynamic = 'force-dynamic';
@@ -30,10 +32,10 @@ const TABS = [
 
 const KIND_COLOR: Record<string, string> = { stage: '#7c5cff', note: '#0084ff', owner: '#00a884', follower: '#0ea5b7', created: '#0b172a', verified: '#0e8a4f', task: '#f59e0b', value: '#e8467c' };
 
-export default async function LeadPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
+export default async function LeadPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; qe?: string }> }) {
   const ctx = await requireCtx();
   const { id } = await params;
-  const { tab: rawTab } = await searchParams;
+  const { tab: rawTab, qe } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { data } = await db().from('quote_requests').select('*').eq('account_id', ctx.account.id).eq('id', id).maybeSingle();
   if (!data) notFound();
@@ -87,6 +89,16 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
               <a href={ownerWhatsAppLink(l, ctx.account.name)} target="_blank" rel="noopener"><i style={{ background: '#25d366' }} aria-hidden="true">✆</i>WhatsApp</a>
               <a href={`mailto:${l.email}?subject=${encodeURIComponent(`Your ${ctx.account.name} quote ${l.verify_code}`)}`}><i style={{ background: '#0084ff' }} aria-hidden="true">✉</i>Email</a>
             </div>
+
+            {quoteEngineConfigured() && ctx.account.slug === env.quoteEngineAccount() && (
+              <form action={openInstantQuote} style={{ marginTop: 14 }}>
+                <input type="hidden" name="id" value={l.id} />
+                <button type="submit" className={css.btn} style={{ width: '100%' }} data-testid="open-instant-quote">
+                  {(l as Lead & { quote_engine_opp_id?: string | null }).quote_engine_opp_id ? 'Open instant quote' : 'Create instant quote'}
+                </button>
+                {qe && <p role="alert" style={{ color: 'var(--crit)', fontSize: 13, marginTop: 6 }}>Could not open the quote engine: {qe}</p>}
+              </form>
+            )}
 
             <div className={css.field}>
               <span>Opportunity value</span>
