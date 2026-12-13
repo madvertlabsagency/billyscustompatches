@@ -8,13 +8,17 @@ import Avatar from './Avatar';
 import MoveButton from './MoveButton';
 import Shell from './Shell';
 import css from './crm.module.css';
+import { env } from '@/lib/env';
+import { quoteEngineConfigured } from '@/lib/quote-engine';
+import { sendAllToQuoteEngine } from './actions';
 
 export const metadata: Metadata = { title: 'Pipeline | Madvert Labs Patches CRM', robots: { index: false } };
 export const dynamic = 'force-dynamic';
 
-export default async function PipelinePage({ searchParams }: { searchParams: Promise<{ owner?: string; q?: string }> }) {
+export default async function PipelinePage({ searchParams }: { searchParams: Promise<{ owner?: string; q?: string; qe?: string }> }) {
   const ctx = await requireCtx();
-  const { owner = '', q = '' } = await searchParams;
+  const { owner = '', q = '', qe = '' } = await searchParams;
+  const showQuoteSync = quoteEngineConfigured() && ctx.account.slug === env.quoteEngineAccount() && (ctx.isOwner || ctx.accountRole === 'manager');
   const [team, openTasks] = await Promise.all([loadTeam(ctx.account.id), loadTasks({ accountId: ctx.account.id, open: true })]);
   const taskCount = new Map<string, number>();
   for (const t of openTasks) taskCount.set(t.lead_id, (taskCount.get(t.lead_id) || 0) + 1);
@@ -46,7 +50,13 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
             <button type="submit" className={css.btnGhost}>Filter</button>
             <a className={css.btn} href={withBase('/patches/contacts/new')}>+ Add contact</a>
           </form>
+          {showQuoteSync && (
+            <form action={sendAllToQuoteEngine}>
+              <button type="submit" className={css.btnGhost} data-testid="send-all-quote-engine">Send all leads to Instant Quote</button>
+            </form>
+          )}
         </div>
+        {qe && <p role="status" style={{ margin: '0 0 12px', fontSize: 14, fontWeight: 600 }}>{qe}</p>}
 
         <div className={css.board}>
           {STAGES.map((st, si) => {

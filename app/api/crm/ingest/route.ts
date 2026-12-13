@@ -5,6 +5,7 @@ import { db } from '@/lib/supabase';
 import { env } from '@/lib/env';
 import { ARTWORK_EXTENSIONS, ARTWORK_MIME } from '@/lib/options';
 import { sendNewLeadPush } from '@/lib/push';
+import { sendToQuoteEngine } from '@/lib/quote-engine';
 
 // Leads from other client funnels (each its own Vercel project and database) arrive here, so every client's
 // leads live in this one Madvert Labs Patches CRM under their own account. The sending funnel has already
@@ -193,6 +194,11 @@ export async function POST(req: Request) {
 
   after(async () => {
     await sendNewLeadPush(id).catch((e) => console.error('ingest push failed', e));
+    // Markhor Patches leads also go to the Instant Quote Engine (markhorpatches.com admin).
+    if (accountSlug === env.quoteEngineAccount()) {
+      const { data: row } = await db().from('quote_requests').select('*').eq('id', id).maybeSingle();
+      if (row) await sendToQuoteEngine(row);
+    }
   });
   return NextResponse.json({ id });
 }

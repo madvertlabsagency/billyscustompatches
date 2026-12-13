@@ -3,6 +3,7 @@ import { db } from '@/lib/supabase';
 import { env } from '@/lib/env';
 import { nudgeUnverified, processRequest } from '@/lib/service';
 import type { QuoteRow } from '@/lib/sync';
+import { syncPendingToQuoteEngine } from '@/lib/quote-engine';
 
 export const runtime = 'nodejs';
 export const maxDuration = 300;
@@ -36,7 +37,8 @@ export async function GET(req: Request) {
   }
   // Customers who have not verified on WhatsApp 10 minutes after submitting get one nudge.
   // With GHL the nudge is a GHL workflow instead (docs/GHL-WORKFLOWS.md).
-  if (env.crmProvider() === 'ghl') return NextResponse.json({ processed: ids.length, results });
+  const quoteEngine = await syncPendingToQuoteEngine().catch(() => 0);
+  if (env.crmProvider() === 'ghl') return NextResponse.json({ processed: ids.length, results, quoteEngine });
   const nudgeFrom = new Date(Date.now() - 24 * 3600000).toISOString();
   const nudgeTo = new Date(Date.now() - 10 * 60000).toISOString();
   const { data: unverified } = await db()
@@ -49,5 +51,5 @@ export async function GET(req: Request) {
     .limit(25);
   for (const row of unverified || []) await nudgeUnverified(row as QuoteRow).catch((e) => console.error('nudge failed', e));
 
-  return NextResponse.json({ processed: ids.length, results, nudged: (unverified || []).length });
+  return NextResponse.json({ processed: ids.length, results, nudged: (unverified || []).length, quoteEngine });
 }

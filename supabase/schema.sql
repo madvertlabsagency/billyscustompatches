@@ -260,3 +260,8 @@ update team_members set email = lower(trim(email)) where email is not null and e
 
 -- Estimated value of a new RFQ, shown in new lead notifications.
 alter table crm_accounts add column if not exists est_rfq_value numeric(12, 2) check (est_rfq_value is null or est_rfq_value >= 0);
+
+-- Sending Markhor Patches leads to the Markhor Patches admin for instant quotes (markhorpatches.com, /api/leads/crm).
+alter table quote_requests add column if not exists quote_engine_synced_at timestamptz;
+alter table quote_requests add column if not exists quote_engine_opp_id text;
+alter table quote_requests add column if not exists quote_engine_error text;
